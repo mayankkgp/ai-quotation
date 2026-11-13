@@ -241,10 +241,62 @@ export async function updateQuoteTitle(quoteId, newTitle) {
 }
 
 /**
+ * Toggles the pinned status of a quote item in history.
+ */
+export async function togglePinChat(quoteId) {
+  initializeStorage();
+  const historyRaw = localStorage.getItem(KEYS.HISTORY);
+  let history = historyRaw ? JSON.parse(historyRaw) : [];
+  let historyItem = history.find((h) => h.id === quoteId);
+
+  if (historyItem) {
+    historyItem.isPinned = !historyItem.isPinned;
+    const validHistory = history.filter((h) => Array.isArray(h.chats) && h.chats.length > 0);
+    localStorage.setItem(KEYS.HISTORY, JSON.stringify(validHistory));
+    return validHistory;
+  }
+
+  return history.filter((h) => Array.isArray(h.chats) && h.chats.length > 0);
+}
+
+/**
+ * Deletes a quote session from history and removes associated messages.
+ */
+export async function deleteChatSession(quoteId) {
+  initializeStorage();
+  const historyRaw = localStorage.getItem(KEYS.HISTORY);
+  let history = historyRaw ? JSON.parse(historyRaw) : [];
+
+  const targetItem = history.find((h) => h.id === quoteId);
+  const remainingHistory = history.filter((h) => h.id !== quoteId);
+  localStorage.setItem(KEYS.HISTORY, JSON.stringify(remainingHistory));
+
+  // Clean up associated messages
+  const messagesRaw = localStorage.getItem(KEYS.MESSAGES);
+  if (messagesRaw) {
+    const messages = JSON.parse(messagesRaw);
+    const chatSet = new Set(targetItem?.chats || []);
+    const remainingMessages = messages.filter(
+      (m) => !chatSet.has(m.chatId) && m.chatId !== quoteId
+    );
+    localStorage.setItem(KEYS.MESSAGES, JSON.stringify(remainingMessages));
+  }
+
+  return remainingHistory;
+}
+
+/**
  * Helper to generate a contextual system reply with attribute tags
  */
 function generateSystemReply(input) {
+  if (!input) return '';
   const lower = input.toLowerCase();
+
+  // Intercept specific Diwali occasion wear query
+  if (lower.includes('occasion wear') && lower.includes('diwali collection')) {
+    return "I've prepared a selection of festive fabrics perfect for your Diwali collection. I filtered for elegant [Fabric Type: Woven] structures, specifically [Structure: Georgette, Jacquard, Brocade] in a versatile [GSM: 110 - 180] range. I set the palette to rich jewel tones of [Color: Burgundy, Forest Green, Navy Blue, Mustard Yellow] with a [Finish: Mercerized] for a silk-like luster. These are optimized for tight festival lead times with a [Turnaround (TAT): 15 Days], targeted for occasion [Garments: Dresses, Co-ords] ensuring an [Available Quantity: 500 m].";
+  }
+
   let tags = [];
 
   if (lower.includes('woven') || lower.includes('dress') || lower.includes('shirt')) {

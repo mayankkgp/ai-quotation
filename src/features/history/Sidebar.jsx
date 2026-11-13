@@ -12,7 +12,11 @@ export function Sidebar({
   onToggleExpand,
   historyItems,
   activeChatId,
+  activeQuoteId,
   onSelectChat,
+  onDeleteChat,
+  onRenameChat,
+  onTogglePinChat,
   onNewChat,
   authState,
   onAuthChange
@@ -82,21 +86,21 @@ export function Sidebar({
             className={`w-7 h-7 rounded-full text-neutral-900 flex items-center justify-center shrink-0 transition-colors ${
               !isExpanded ? 'cursor-pointer hover:bg-neutral-200/80' : ''
             }`}
-            title="Fabrito Sourcing"
+            title="Fabrito"
           >
             <Layers className="w-4 h-4 shrink-0" />
           </div>
 
           <div
-            className={`min-w-0 transition-all duration-200 overflow-hidden whitespace-nowrap ${
-              isExpanded ? 'opacity-100 max-w-[140px]' : 'opacity-0 max-w-0 pointer-events-none'
+            className={`min-w-0 flex-1 transition-all duration-200 overflow-hidden whitespace-nowrap ${
+              isExpanded ? 'opacity-100 max-w-[155px]' : 'opacity-0 max-w-0 pointer-events-none'
             }`}
           >
             <h1 className="text-xs font-bold text-neutral-900 truncate tracking-tight">
-              Fabrito Sourcing
+              Fabrito
             </h1>
-            <p className="text-[9px] text-neutral-500 font-mono tracking-wider uppercase">
-              B2B Workspace
+            <p className="text-[9px] text-neutral-500 font-medium tracking-tight uppercase truncate">
+              AI Sourcing Assistant
             </p>
           </div>
         </div>
@@ -123,7 +127,11 @@ export function Sidebar({
         isExpanded={isExpanded}
         historyItems={historyItems}
         activeChatId={activeChatId}
+        activeQuoteId={activeQuoteId}
         onSelectChat={onSelectChat}
+        onDeleteChat={onDeleteChat}
+        onRenameChat={onRenameChat}
+        onTogglePinChat={onTogglePinChat}
       />
 
       {/* Auth Switcher Footer */}

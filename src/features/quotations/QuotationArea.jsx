@@ -59,8 +59,13 @@ export function QuotationArea({
   const mtoQuotes = quoteData?.mtoQuotes || [];
 
   const handleHeaderSeeAll = (categoryName) => {
-    const collectionSlug = categoryName.toLowerCase().replace(/\s+/g, '-');
-    const targetUrl = `https://fabrito.com/collections/${collectionSlug}?quoteId=${activeQuoteId || 'active'}`;
+    const isStock =
+      categoryName === 'Stock Fabrics' ||
+      categoryName === 'Stock' ||
+      (categoryName && categoryName.toLowerCase().startsWith('stock'));
+    const targetUrl = isStock
+      ? 'https://fabrito.in/collection/9sr'
+      : 'https://fabrito.in/collection/9t8';
     window.open(targetUrl, '_blank', 'noopener,noreferrer');
   };
 

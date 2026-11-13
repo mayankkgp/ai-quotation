@@ -3,7 +3,8 @@ import { Sidebar } from '../history/Sidebar';
 import { ChatArea } from '../chat/ChatArea';
 import { QuotationArea } from '../quotations/QuotationArea';
 import { QuoteHeader } from './QuoteHeader';
-import { getChatMessages, sendChatMessage, updateQuoteTitle } from '../../services/storageService';
+import { HomePage } from '../home/HomePage';
+import { getChatMessages, sendChatMessage, updateQuoteTitle, deleteChatSession, togglePinChat } from '../../services/storageService';
 import {
   getSelectedLoadingPhrases,
   runLoadingPhraseCycle,
@@ -158,21 +159,63 @@ export function WorkspaceController({ history: initialHistory, authState, onAuth
     }, 50);
   };
 
+  // Handler to delete a quote session from history
+  const handleDeleteChat = async (quoteId) => {
+    try {
+      const remainingHistory = await deleteChatSession(quoteId);
+      setHistoryItems(remainingHistory);
+
+      // If active quote is the one being deleted:
+      if (activeQuoteId === quoteId) {
+        if (remainingHistory && remainingHistory.length > 0) {
+          handleSelectChat(remainingHistory[0].id);
+        } else {
+          handleNewChat();
+        }
+      }
+    } catch (err) {
+      console.error('Failed to delete chat:', err);
+    }
+  };
+
   // Handler to update quote title
   const handleUpdateTitle = async (newTitle) => {
-    if (!newTitle || !newTitle.trim()) return;
+    handleRenameChat(activeQuoteId, newTitle);
+  };
+
+  // Handler to rename any chat from sidebar dropdown or header
+  const handleRenameChat = async (quoteId, newTitle) => {
+    if (!quoteId || !newTitle || !newTitle.trim()) return;
     const trimmed = newTitle.trim();
 
-    setCustomTitles((prev) => ({ ...prev, [activeQuoteId]: trimmed }));
+    setCustomTitles((prev) => ({ ...prev, [quoteId]: trimmed }));
 
-    const existsInHistory = historyItems.some((item) => item.id === activeQuoteId);
+    const existsInHistory = historyItems.some((item) => item.id === quoteId);
     if (existsInHistory) {
       setHistoryItems((prev) =>
         prev.map((item) =>
-          item.id === activeQuoteId ? { ...item, title: trimmed } : item
+          item.id === quoteId ? { ...item, title: trimmed } : item
         )
       );
-      await updateQuoteTitle(activeQuoteId, trimmed);
+      await updateQuoteTitle(quoteId, trimmed);
+    }
+  };
+
+  // Handler to toggle pin status of a chat
+  const handleTogglePinChat = async (quoteId) => {
+    if (!quoteId) return;
+    setHistoryItems((prev) =>
+      prev.map((item) =>
+        item.id === quoteId ? { ...item, isPinned: !item.isPinned } : item
+      )
+    );
+    try {
+      const updated = await togglePinChat(quoteId);
+      if (updated && updated.length > 0) {
+        setHistoryItems(updated);
+      }
+    } catch (err) {
+      console.error('Failed to toggle pin:', err);
     }
   };
 
@@ -288,6 +331,7 @@ export function WorkspaceController({ history: initialHistory, authState, onAuth
     (item) => item.id === activeQuoteId
   );
   const activeTitle = customTitles[activeQuoteId] || activeHistoryItem?.title || 'New Sourcing Query';
+  const isNewChat = messages.length === 0 && !isSessionLoading && !isProcessing && !isSending;
 
   return (
     <>
@@ -299,46 +343,54 @@ export function WorkspaceController({ history: initialHistory, authState, onAuth
         activeChatId={activeQuoteId}
         activeQuoteId={activeQuoteId}
         onSelectChat={handleSelectChat}
+        onDeleteChat={handleDeleteChat}
+        onRenameChat={handleRenameChat}
+        onTogglePinChat={handleTogglePinChat}
         onNewChat={handleNewChat}
         authState={authState}
         onAuthChange={onAuthChange}
       />
 
-      {/* Main Container Spanning Chat Area (Pane 2) and Quotation Area (Pane 3) */}
-      <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden bg-white">
-        {/* Thin Header Spanning Chat and Quotations */}
-        <QuoteHeader
-          title={activeTitle}
-          quoteId={activeQuoteId}
-          onUpdateTitle={handleUpdateTitle}
-        />
-
-        {/* Split View Body */}
-        <div className="flex-1 min-h-0 flex overflow-hidden">
-          {/* Pane 2: Center Interactive Chat Area */}
-          <ChatArea
-            messages={messages}
-            isSending={isSending}
-            isProcessing={isProcessing}
-            isSessionLoading={isSessionLoading}
-            currentLoadingPhrase={currentLoadingPhrase}
-            onSendMessage={handleSendMessage}
-            onStartNewQuery={handleNewChat}
-            onRestore={handleRestoreCheckpoint}
-            restoredCheckpointId={restoredCheckpointId}
+      {isNewChat ? (
+        /* Home Page View for New Chat */
+        <HomePage onSendMessage={handleSendMessage} />
+      ) : (
+        /* Main Container Spanning Chat Area (Pane 2) and Quotation Area (Pane 3) */
+        <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden bg-white">
+          {/* Thin Header Spanning Chat and Quotations */}
+          <QuoteHeader
+            title={activeTitle}
+            quoteId={activeQuoteId}
+            onUpdateTitle={handleUpdateTitle}
           />
 
-          {/* Pane 3: Right Dedicated Quotation Area */}
-          <QuotationArea
-            activeQuoteId={activeQuoteId}
-            authState={authState}
-            messages={messages}
-            isProcessing={isProcessing}
-            isSessionLoading={isSessionLoading}
-            currentLoadingPhrase={currentLoadingPhrase}
-          />
+          {/* Split View Body */}
+          <div className="flex-1 min-h-0 flex overflow-hidden">
+            {/* Pane 2: Center Interactive Chat Area */}
+            <ChatArea
+              messages={messages}
+              isSending={isSending}
+              isProcessing={isProcessing}
+              isSessionLoading={isSessionLoading}
+              currentLoadingPhrase={currentLoadingPhrase}
+              onSendMessage={handleSendMessage}
+              onStartNewQuery={handleNewChat}
+              onRestore={handleRestoreCheckpoint}
+              restoredCheckpointId={restoredCheckpointId}
+            />
+
+            {/* Pane 3: Right Dedicated Quotation Area */}
+            <QuotationArea
+              activeQuoteId={activeQuoteId}
+              authState={authState}
+              messages={messages}
+              isProcessing={isProcessing}
+              isSessionLoading={isSessionLoading}
+              currentLoadingPhrase={currentLoadingPhrase}
+            />
+          </div>
         </div>
-      </div>
+      )}
     </>
   );
 }

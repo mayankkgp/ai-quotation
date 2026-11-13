@@ -1,19 +1,98 @@
-import React from 'react';
-import { ExternalLink, Layers } from 'lucide-react';
+import React, { useState, useRef, useMemo } from 'react';
+import { ExternalLink, Layers, Camera } from 'lucide-react';
 
 /**
  * Visual Fabric Card component for Stock & NOOS quotation items.
  * Clean, elegant 200px x 300px card without nested boxes or redundant CTAs.
  * Supports a dark blurred overlay for the 4th card when category item count exceeds 4.
+ * Features automatic multi-candidate path resolution and instant in-app image drop/upload.
  */
 export function FabricCard({ item, isOverlay, categoryName, totalCount, quoteId }) {
+  const fileInputRef = useRef(null);
+  const storageKey = `fabric_custom_img_${item?.id}`;
+
+  const [customImage, setCustomImage] = useState(() => {
+    try {
+      return typeof window !== 'undefined' ? localStorage.getItem(storageKey) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const candidateUrls = useMemo(() => {
+    if (customImage) return [customImage];
+    const list = [];
+    if (Array.isArray(item?.fabricImageCandidates)) {
+      list.push(...item.fabricImageCandidates);
+    }
+    if (item?.fabricImage && !list.includes(item.fabricImage)) {
+      list.push(item.fabricImage);
+    }
+    return list;
+  }, [customImage, item?.fabricImage, item?.fabricImageCandidates]);
+
+  const [candidateIndex, setCandidateIndex] = useState(0);
+  const [allCandidatesFailed, setAllCandidatesFailed] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
+
   if (!item) return null;
+
+  const currentSrc = !allCandidatesFailed && candidateUrls.length > 0
+    ? candidateUrls[candidateIndex]
+    : null;
+
+  const isNoos =
+    item.type === 'NOOS' ||
+    categoryName === 'NOOS Fabrics' ||
+    categoryName === 'NOOS' ||
+    (typeof categoryName === 'string' && categoryName.toLowerCase().startsWith('noos'));
+
+  const handleImageError = () => {
+    if (candidateIndex < candidateUrls.length - 1) {
+      setCandidateIndex((prev) => prev + 1);
+    } else {
+      setAllCandidatesFailed(true);
+    }
+  };
+
+  const handleFileUpload = (file) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target?.result;
+      if (typeof dataUrl === 'string') {
+        setCustomImage(dataUrl);
+        setAllCandidatesFailed(false);
+        try {
+          localStorage.setItem(storageKey, dataUrl);
+        } catch (err) {
+          console.warn('Could not save image to localStorage:', err);
+        }
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(false);
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleFileUpload(e.dataTransfer.files[0]);
+    }
+  };
 
   const handleCardClick = (e) => {
     e.stopPropagation();
     if (isOverlay) {
-      const collectionSlug = (categoryName || '').toLowerCase().replace(/\s+/g, '-');
-      const targetUrl = `https://fabrito.com/collections/${collectionSlug}?quoteId=${quoteId || 'active'}`;
+      const isStock =
+        categoryName === 'Stock Fabrics' ||
+        categoryName === 'Stock' ||
+        item.type === 'Stock' ||
+        (categoryName && categoryName.toLowerCase().startsWith('stock'));
+      const targetUrl = isStock
+        ? 'https://fabrito.in/collection/9sr'
+        : 'https://fabrito.in/collection/9t8';
       window.open(targetUrl, '_blank', 'noopener,noreferrer');
       return;
     }
@@ -28,41 +107,120 @@ export function FabricCard({ item, isOverlay, categoryName, totalCount, quoteId 
       role="button"
       tabIndex={0}
       onClick={handleCardClick}
+      onDragOver={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragOver(true);
+      }}
+      onDragLeave={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragOver(false);
+      }}
+      onDrop={handleDrop}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           handleCardClick(e);
         }
       }}
-      className="w-[200px] h-[300px] shrink-0 group relative bg-white border border-neutral-200/80 hover:border-neutral-400 rounded-xl overflow-hidden shadow-2xs hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col justify-between"
+      className={`w-[200px] h-[300px] shrink-0 group relative bg-white border rounded-xl overflow-hidden shadow-2xs hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col justify-between ${
+        isDragOver ? 'border-amber-500 ring-2 ring-amber-400/50' : 'border-neutral-200/80 hover:border-neutral-400'
+      }`}
     >
+      {/* Hidden File Input for uploading original photo directly */}
+      <input
+        type="file"
+        ref={fileInputRef}
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          if (e.target.files && e.target.files[0]) {
+            handleFileUpload(e.target.files[0]);
+          }
+        }}
+      />
+
       {/* Top Swatch Section (~140px high) */}
       <div
         className="relative h-[135px] w-full flex flex-col justify-between p-2.5 overflow-hidden"
-        style={{ backgroundColor: item.fabricImage || '#3b82f6' }}
+        style={!currentSrc ? { backgroundColor: item.fabricImage || '#3b82f6' } : undefined}
       >
-        {/* Subtle Vignette & Texture Overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-black/20 pointer-events-none" />
-        <div className="absolute inset-0 opacity-15 mix-blend-overlay bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:8px_8px] pointer-events-none" />
+        {/* Fill the image in the fabric card image area */}
+        {currentSrc && (
+          <img
+            src={encodeURI(currentSrc)}
+            alt={item.title || 'Fabric swatch'}
+            referrerPolicy="no-referrer"
+            onError={handleImageError}
+            className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 pointer-events-none"
+          />
+        )}
 
-        {/* Top Badges */}
+        {/* Subtle Vignette & Texture Overlay for contrast */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-black/20 pointer-events-none z-[1]" />
+        {!currentSrc && (
+          <div className="absolute inset-0 opacity-15 mix-blend-overlay bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:8px_8px] pointer-events-none" />
+        )}
+
+        {/* Center Prompt when no photo loaded */}
+        {!currentSrc && (
+          <div
+            onClick={(e) => {
+              e.stopPropagation();
+              fileInputRef.current?.click();
+            }}
+            className="absolute inset-0 z-10 flex flex-col items-center justify-center text-white/80 hover:text-white transition-colors cursor-pointer group/upload"
+          >
+            <div className="p-1.5 rounded-full bg-black/40 group-hover/upload:bg-black/60 border border-white/20 mb-1 transition-transform group-hover/upload:scale-110">
+              <Camera className="w-3.5 h-3.5 text-white" />
+            </div>
+            <span className="text-[9.5px] font-medium tracking-tight bg-black/40 px-1.5 py-0.5 rounded-full border border-white/10">
+              Click or drop photo
+            </span>
+          </div>
+        )}
+
+        {/* Drag Overlay Notice */}
+        {isDragOver && (
+          <div className="absolute inset-0 z-30 bg-amber-950/80 backdrop-blur-xs flex items-center justify-center text-amber-200 text-[11px] font-bold text-center px-2">
+            Drop photo to apply swatch
+          </div>
+        )}
+
+        {/* Top Badges & Quick Image Upload Trigger */}
         <div className="relative z-10 flex items-center justify-between gap-1">
-          <span
-            id={`badge-type-${item.id}`}
-            className={`px-2 py-0.5 rounded-full text-[9px] font-semibold tracking-wider uppercase backdrop-blur-md shadow-2xs ${
-              item.type === 'Stock'
-                ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/30'
-                : 'bg-indigo-950/80 text-indigo-300 border border-indigo-500/30'
-            }`}
+          <div className="flex items-center gap-1">
+            <span
+              id={`badge-type-${item.id}`}
+              className={`px-2 py-0.5 rounded-full text-[9px] font-semibold tracking-wider uppercase backdrop-blur-md shadow-2xs ${
+                item.type === 'Stock'
+                  ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/30'
+                  : 'bg-indigo-950/80 text-indigo-300 border border-indigo-500/30'
+              }`}
+            >
+              {item.type}
+            </span>
+            <span
+              id={`badge-sku-${item.id}`}
+              className="px-1.5 py-0.5 rounded-full text-[9px] font-mono font-medium bg-neutral-900/70 text-neutral-200 border border-white/10 backdrop-blur-md"
+            >
+              {item.sku}
+            </span>
+          </div>
+
+          {/* Quick upload button on hover for the actual uploaded photo */}
+          <button
+            type="button"
+            title="Upload or replace swatch photo"
+            onClick={(e) => {
+              e.stopPropagation();
+              fileInputRef.current?.click();
+            }}
+            className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-full bg-neutral-900/70 hover:bg-neutral-900 text-white/90 hover:text-white border border-white/20 backdrop-blur-sm"
           >
-            {item.type}
-          </span>
-          <span
-            id={`badge-sku-${item.id}`}
-            className="px-1.5 py-0.5 rounded-full text-[9px] font-mono font-medium bg-neutral-900/70 text-neutral-200 border border-white/10 backdrop-blur-md"
-          >
-            {item.sku}
-          </span>
+            <Camera className="w-2.5 h-2.5" />
+          </button>
         </div>
 
         {/* Bottom Swatch Color Label */}
@@ -93,9 +251,11 @@ export function FabricCard({ item, isOverlay, categoryName, totalCount, quoteId 
             <p className="text-neutral-500 text-[10.5px]">
               {item.gsm} gsm • {item.width}
             </p>
-            <p className="text-neutral-500 text-[10.5px] truncate">
-              {item.quantityFormatted} avail.
-            </p>
+            {!isNoos && item.quantityFormatted && (
+              <p className="text-neutral-500 text-[10.5px] truncate">
+                {item.quantityFormatted} avail.
+              </p>
+            )}
           </div>
         </div>
 
