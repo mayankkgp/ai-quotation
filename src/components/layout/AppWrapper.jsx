@@ -19,7 +19,7 @@ export function AppWrapper() {
   }
 
   return (
-    <div className="w-screen h-screen overflow-hidden bg-neutral-100 dark:bg-neutral-950 flex select-none min-w-[1024px]">
+    <div className="w-full min-h-[100dvh] lg:w-screen lg:h-screen lg:overflow-hidden bg-white lg:bg-neutral-100 dark:bg-neutral-950 flex lg:select-none lg:min-w-[1024px]">
       <WorkspaceController
         history={history}
         authState={authState}

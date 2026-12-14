@@ -86,7 +86,7 @@ export function Sidebar({
             className={`w-7 h-7 rounded-full text-neutral-900 flex items-center justify-center shrink-0 transition-colors ${
               !isExpanded ? 'cursor-pointer hover:bg-neutral-200/80' : ''
             }`}
-            title="Fabrito"
+            title="Fabrito New"
           >
             <Layers className="w-4 h-4 shrink-0" />
           </div>
@@ -97,7 +97,7 @@ export function Sidebar({
             }`}
           >
             <h1 className="text-xs font-bold text-neutral-900 truncate tracking-tight">
-              Fabrito
+              Fabrito New
             </h1>
             <p className="text-[9px] text-neutral-500 font-medium tracking-tight uppercase truncate">
               AI Sourcing Assistant

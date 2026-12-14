@@ -4,6 +4,8 @@ import { ChatArea } from '../chat/ChatArea';
 import { QuotationArea } from '../quotations/QuotationArea';
 import { QuoteHeader } from './QuoteHeader';
 import { HomePage } from '../home/HomePage';
+import { MobileWorkspace } from '../mobile/MobileWorkspace';
+import { useIsMobile } from '../../utils/useIsMobile';
 import { getChatMessages, sendChatMessage, updateQuoteTitle, deleteChatSession, togglePinChat } from '../../services/storageService';
 import {
   getSelectedLoadingPhrases,
@@ -18,6 +20,7 @@ import {
  * Orchestrates synchronized loading phrases and parallel updates for Chat and Quotations.
  */
 export function WorkspaceController({ history: initialHistory, authState, onAuthChange }) {
+  const isMobile = useIsMobile();
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
   const [activeQuoteId, setActiveQuoteId] = useState(() => `quote_${Date.now()}`);
   const [historyItems, setHistoryItems] = useState(initialHistory || []);
@@ -332,6 +335,33 @@ export function WorkspaceController({ history: initialHistory, authState, onAuth
   );
   const activeTitle = customTitles[activeQuoteId] || activeHistoryItem?.title || 'New Sourcing Query';
   const isNewChat = messages.length === 0 && !isSessionLoading && !isProcessing && !isSending;
+
+  if (isMobile) {
+    return (
+      <MobileWorkspace
+        isNewChat={isNewChat}
+        activeTitle={activeTitle}
+        activeQuoteId={activeQuoteId}
+        historyItems={historyItems}
+        messages={messages}
+        isSending={isSending}
+        isProcessing={isProcessing}
+        isSessionLoading={isSessionLoading}
+        currentLoadingPhrase={currentLoadingPhrase}
+        restoredCheckpointId={restoredCheckpointId}
+        authState={authState}
+        onAuthChange={onAuthChange}
+        onSelectChat={handleSelectChat}
+        onDeleteChat={handleDeleteChat}
+        onRenameChat={handleRenameChat}
+        onTogglePinChat={handleTogglePinChat}
+        onNewChat={handleNewChat}
+        onUpdateTitle={handleUpdateTitle}
+        onSendMessage={handleSendMessage}
+        onRestoreCheckpoint={handleRestoreCheckpoint}
+      />
+    );
+  }
 
   return (
     <>
